@@ -1,0 +1,11 @@
+{
+    "name": "visionOCR",
+    "id": 32150,
+    "commands": [
+        { "theme": "visionOCR", "syntax": "Vision OCR(&T;&J):J",      "threadSafe": true },
+        { "theme": "visionOCR", "syntax": "Vision faces(&T;&J):J",    "threadSafe": true },
+        { "theme": "visionOCR", "syntax": "Vision objects(&T;&J):J",  "threadSafe": true },
+        { "theme": "visionOCR", "syntax": "Vision barcode(&T;&J):J",  "threadSafe": true },
+        { "theme": "visionOCR", "syntax": "Vision symbologies:C",     "threadSafe": true }
+    ]
+}

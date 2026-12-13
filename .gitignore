@@ -1,0 +1,19 @@
+.DS_Store
+# Swift / build
+.build/
+build/
+*.xcodeproj/xcuserdata/
+# 4D: data, logs, per-user settings, compiled output
+*.4DD
+*.4DIndx
+*.4DIndy
+*.Match
+*.journal
+Data/
+Logs/
+userPreferences.*/
+DerivedData/
+Media/
+Plugins/
+compile_check.json
+receipt_test.json

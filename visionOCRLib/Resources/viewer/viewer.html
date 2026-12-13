@@ -1,0 +1,954 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>visionOCRLib Viewer</title>
+
+  <style>
+    html, body { height: 100%; margin: 0; background:#111; color:#eee; font-family: -apple-system, system-ui, sans-serif; }
+    body { display:flex; flex-direction:column; }
+
+    #topbar{
+      display:flex; gap:8px; align-items:center;
+      padding:10px; background:#1b1b1b; border-bottom:1px solid #333;
+      position:sticky; top:0; z-index:10; flex-wrap:wrap;
+    }
+    #containerWrap { position:relative; flex:1; min-height:200px; }
+    #container { width:100%; height:100%; background:#000; }
+
+    #debugWrap{
+      height:270px; background:#0b0b0b; border-top:1px solid #333;
+      display:flex; flex-direction:column;
+    }
+    #debugTitle{
+      padding:8px 10px; border-bottom:1px solid #333;
+      display:flex; gap:10px; align-items:center; flex-wrap:wrap;
+    }
+    #debugArea{
+      flex:1; overflow:auto; padding:10px; white-space:pre-wrap;
+      font-family: ui-monospace, Menlo, monospace; font-size:12px; line-height:1.4;
+      color:#b8ffb8;
+    }
+
+    .btn{ padding:6px 10px; border:1px solid #444; background:#222; color:#eee; border-radius:6px; cursor:pointer; }
+    .btn:hover{ background:#2a2a2a; }
+    .pill{ padding:2px 8px; border:1px solid #444; border-radius:999px; font-size:12px; color:#ddd; }
+    input[type="text"]{ width:420px; max-width:60vw; padding:6px 8px; border-radius:6px; border:1px solid #444; background:#111; color:#eee; }
+    label{ font-size:12px; color:#ccc; display:flex; align-items:center; gap:6px; }
+    select{ padding:6px 8px; border-radius:6px; border:1px solid #444; background:#111; color:#eee; }
+
+    /* visionOCRLib overlay */
+    #emptyMsg{ position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center;
+      color:#8a8f98; font-size:19px; text-align:center; line-height:1.8; pointer-events:none; }
+    #emptyMsg small{ font-size:15px; color:#666; }
+    #zoomBar{ position:absolute; right:12px; bottom:12px; display:flex; gap:4px; background:rgba(30,30,30,.85);
+      border:1px solid #444; border-radius:8px; padding:4px; }
+    #zoomBar button{ min-width:46px; height:36px; border:0; border-radius:6px; background:#2c2c2e; color:#eee; font-size:17px; cursor:pointer; }
+    #zoomBar button:hover{ background:#3a3a3c; }
+
+    /* UI hide/show */
+    body.debug-hidden #debugWrap { display:none; }
+    body.settings-hidden #settingsGroup { display:none; }
+    body.topbar-hidden #topbar { display:none; }
+  </style>
+</head>
+
+<!-- デフォルト：ユーザーには画像+BBoxだけ -->
+<body class="topbar-hidden debug-hidden settings-hidden">
+
+  <div id="topbar">
+    <button class="btn" onclick="toggleTopbar()">toggle topbar</button>
+    <button class="btn" onclick="toggleSettings()">toggle settings</button>
+    <button class="btn" onclick="toggleDebug()">toggle debug</button>
+    <button class="btn" onclick="clearDebug()">clear log</button>
+
+    <span class="pill" id="pillKonva">Konva: ?</span>
+    <span class="pill" id="pillStage">Stage: ?</span>
+    <span class="pill" id="pillImage">Image: ?</span>
+    <span class="pill" id="pillScale">Scale: ?</span>
+    <span class="pill" id="pillZoom">Zoom: ?</span>
+    <span class="pill" id="pillPan">Pan: ?</span>
+    <span class="pill" id="pillBoxes">Boxes: 0</span>
+    <span class="pill" id="pillSel">Sel: -</span>
+
+    <span id="settingsGroup" style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+      <label title="Visionのbboxが上下逆に見える場合にON（既定ON）">
+        <!-- FIX: onchange で再描画（トグルが即反映されなかった） -->
+        <input type="checkbox" id="chkFlipY" checked onchange="redrawLastBoxes()" />
+        flipY
+      </label>
+
+      <label title="枠線の色（opts.strokeColor でも指定可）">
+        Color
+        <select id="selColor" onchange="applyUIStrokeColor()">
+          <option value="red">赤</option>
+          <option value="blue">青</option>
+          <option value="yellow">黄</option>
+          <option value="black">黒</option>
+          <option value="white">白</option>
+          <option value="gray">グレー</option>
+        </select>
+      </label>
+
+      <button class="btn" onclick="zoomOut()">-</button>
+      <button class="btn" onclick="zoomReset()">100%</button>
+      <button class="btn" onclick="zoomIn()">+</button>
+
+      <button class="btn" onclick="resetPanPosition()">reset pan</button>
+      <button class="btn" onclick="clearSelection()">clear selection</button>
+    </span>
+
+    <span style="flex:1"></span>
+
+    <input id="testUrl" type="text" placeholder="画像パスを貼って Enter で setImage()" />
+    <button class="btn" onclick="setImage(document.getElementById('testUrl').value)">setImage</button>
+  </div>
+
+  <div id="containerWrap">
+    <div id="container"></div>
+    <div id="emptyMsg">左のライブラリから画像を選んでください<br><small>ホイールで拡大・縮小、ドラッグで移動できます</small></div>
+    <div id="zoomBar">
+      <button title="縮小" onclick="zoomOut()">−</button>
+      <button title="全体を表示" onclick="zoomReset()">全体</button>
+      <button title="拡大" onclick="zoomIn()">＋</button>
+    </div>
+  </div>
+
+  <div id="debugWrap">
+    <div id="debugTitle">
+      <strong>Debug Log</strong>
+      <button class="btn" onclick="selfTestBoxes()">selfTestBoxes()</button>
+      <button class="btn" onclick="redrawLastBoxes()">redrawLastBoxes()</button>
+      <button class="btn" onclick="debugKonvaState()">debugKonvaState()</button>
+    </div>
+    <div id="debugArea"></div>
+  </div>
+
+  <script src="./konva.min.js"></script>
+
+  <script>
+    // =========================
+    // Logs (4Dで回収)
+    // =========================
+    let __LOGS__ = [];
+    function debugLog(msg) {
+      const line = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      __LOGS__.push(line);
+      const el = document.getElementById("debugArea");
+      if (el) { el.textContent += line + "\n"; el.scrollTop = el.scrollHeight; }
+      try { console.log(line); } catch (_) {}
+    }
+    function clearDebug() {
+      __LOGS__ = [];
+      const el = document.getElementById("debugArea");
+      if (el) el.textContent = "";
+      debugLog("log cleared");
+    }
+    function getAndClearLogs() {
+      const out = __LOGS__.join("\n");
+      __LOGS__ = [];
+      return out;
+    }
+    window.getAndClearLogs = getAndClearLogs;
+
+    // =========================
+    // 4D引数の型ゆれ対策
+    // =========================
+    function _toBool(v) {
+      if (typeof v === "boolean") return v;
+      if (typeof v === "number") return v !== 0;
+      if (typeof v === "string") {
+        const s = v.trim().toLowerCase();
+        if (s === "false" || s === "0" || s === "off" || s === "no" || s === "nil") return false;
+        if (s === "true"  || s === "1" || s === "on"  || s === "yes") return true;
+        return s.length > 0;
+      }
+      return !!v;
+    }
+
+    // FIX: 数値オプションも型ゆれを吸収（4Dから "200" のような文字列で来ても拾う）
+    function _toNum(v, def) {
+      if (v == null || v === "") return def;
+      const n = Number(v);
+      return Number.isFinite(n) ? n : def;
+    }
+
+    // =========================
+    // UI hide/show (4D制御)
+    // =========================
+    function setDebugVisible(visible) {
+      const v = _toBool(visible);
+      document.body.classList.toggle("debug-hidden", !v);
+      debugLog(`setDebugVisible -> ${v}`);
+      requestAnimationFrame(() => resizeStageToContainer());
+    }
+    function setSettingsVisible(visible) {
+      const v = _toBool(visible);
+      document.body.classList.toggle("settings-hidden", !v);
+      debugLog(`setSettingsVisible -> ${v}`);
+      requestAnimationFrame(() => resizeStageToContainer());
+    }
+    function setTopbarVisible(visible) {
+      const v = _toBool(visible);
+      document.body.classList.toggle("topbar-hidden", !v);
+      debugLog(`setTopbarVisible -> ${v}`);
+      requestAnimationFrame(() => resizeStageToContainer());
+    }
+
+    function toggleDebug()    { setDebugVisible(document.body.classList.contains("debug-hidden")); }
+    function toggleSettings() { setSettingsVisible(document.body.classList.contains("settings-hidden")); }
+    function toggleTopbar()   { setTopbarVisible(document.body.classList.contains("topbar-hidden")); }
+
+    function hideDebug()    { setDebugVisible(false); }
+    function showDebug()    { setDebugVisible(true); }
+    function hideSettings() { setSettingsVisible(false); }
+    function showSettings() { setSettingsVisible(true); }
+    function hideTopbar()   { setTopbarVisible(false); }
+    function showTopbar()   { setTopbarVisible(true); }
+
+    window.setDebugVisible = setDebugVisible;
+    window.setSettingsVisible = setSettingsVisible;
+    window.setTopbarVisible = setTopbarVisible;
+
+    window.hideDebug = hideDebug;
+    window.showDebug = showDebug;
+    window.hideSettings = hideSettings;
+    window.showSettings = showSettings;
+    window.hideTopbar = hideTopbar;
+    window.showTopbar = showTopbar;
+
+    // =========================
+    // 4Dへ即時通知（On URL Filteringで捕まえる）
+    // 補足: 埋め込みWebエリアで「4Dメソッドの呼び出しを許可」を有効にできる場合は
+    //       window.$4d 経由の直接呼び出しの方が取りこぼしがなく堅牢。
+    //       $4d があればそちらを優先し、なければ従来のiframe方式にフォールバックする。
+    // =========================
+    let _notifySeq = 0;
+    function notify4D_BoxClick(id) {
+      try {
+        // visionOCRLib: 4Dメソッド VOL_OnBoxClick を呼ぶ
+        if (window.$4d) {
+          try { window.$4d.VOL_OnBoxClick(String(id)); return; } catch (e) { debugLog("VOL_OnBoxClick failed: " + e.message); }
+        }
+        if (window.$4d && typeof window.$4d.OnBoxClick === "function") {
+          window.$4d.OnBoxClick(String(id));
+          return;
+        }
+        const url = `ocrform://boxclick?id=${encodeURIComponent(id)}&t=${Date.now()}&n=${_notifySeq++}`;
+        const ifr = document.createElement("iframe");
+        ifr.style.display = "none";
+        ifr.src = url;
+        document.body.appendChild(ifr);
+        setTimeout(() => { try { ifr.remove(); } catch (_) {} }, 500);
+      } catch (e) {
+        debugLog(`notify4D_BoxClick failed: ${e.message}`);
+      }
+    }
+    window.notify4D_BoxClick = notify4D_BoxClick;
+
+    // =========================
+    // Y微調整（縦方向ズレ補正）
+    // ※ 画像ピクセル座標系で作用する（レイヤースケールとは独立）
+    // =========================
+    let _yAdjustEnabled = true;
+    let _yAdjustOffsetPx = 0;   // +下 / -上
+    let _yAdjustDrift = 0.0;    // 下へ行くほど効く
+    let _yAdjustAnchor = "top"; // top/center/bottom
+
+    function setYAdjustEnabled(v) { _yAdjustEnabled = _toBool(v); debugLog(`setYAdjustEnabled -> ${_yAdjustEnabled}`); redrawLastBoxes(); }
+    function setYAdjustOffset(px) {
+      const n = Number(px); if (!Number.isFinite(n)) return;
+      _yAdjustOffsetPx = n; debugLog(`setYAdjustOffset(px) -> ${_yAdjustOffsetPx}`); redrawLastBoxes();
+    }
+    function setYAdjustDrift(factor) {
+      const n = Number(factor); if (!Number.isFinite(n)) return;
+      _yAdjustDrift = n; debugLog(`setYAdjustDrift -> ${_yAdjustDrift}`); redrawLastBoxes();
+    }
+    function setYAdjustAnchor(mode) {
+      const m = String(mode || "").toLowerCase().trim();
+      if (m === "top" || m === "center" || m === "bottom") {
+        _yAdjustAnchor = m; debugLog(`setYAdjustAnchor -> ${_yAdjustAnchor}`); redrawLastBoxes();
+      }
+    }
+    function _applyYAdjust(yPx, imgH) {
+      if (!_yAdjustEnabled) return yPx;
+      let anchorY = 0;
+      if (_yAdjustAnchor === "center") anchorY = imgH * 0.5;
+      else if (_yAdjustAnchor === "bottom") anchorY = imgH;
+      return yPx + (yPx - anchorY) * _yAdjustDrift + _yAdjustOffsetPx;
+    }
+    window.setYAdjustEnabled = setYAdjustEnabled;
+    window.setYAdjustOffset = setYAdjustOffset;
+    window.setYAdjustDrift = setYAdjustDrift;
+    window.setYAdjustAnchor = setYAdjustAnchor;
+
+    // =========================
+    // Click selection state (4Dが取得も可能)
+    // =========================
+    let _lastClickedBoxId = null;
+    let _selectedBoxId = null;
+
+    function getLastClickedBoxId() { return _lastClickedBoxId; }
+    function getAndClearLastClickedBoxId() { const v = _lastClickedBoxId; _lastClickedBoxId = null; return v; }
+    function getSelectedBoxId() { return _selectedBoxId; }
+
+    window.getLastClickedBoxId = getLastClickedBoxId;
+    window.getAndClearLastClickedBoxId = getAndClearLastClickedBoxId;
+    window.getSelectedBoxId = getSelectedBoxId;
+
+    // =========================
+    // Colors
+    // =========================
+    function resolveStrokeColor(c) {
+      if (!c) return "red";
+      const key = String(c).toLowerCase().trim();
+      const map = {
+        black:"#000","黒":"#000",
+        white:"#fff","白":"#fff",
+        red:"red","赤":"red",
+        blue:"blue","青":"blue",
+        yellow:"yellow","黄":"yellow",
+        gray:"gray","grey":"gray","グレー":"gray"
+      };
+      return map[key] ?? c;
+    }
+    let _uiStrokeColor = "red";
+    function applyUIStrokeColor() {
+      const sel = document.getElementById("selColor");
+      if (!sel) return;
+      _uiStrokeColor = resolveStrokeColor(sel.value);
+      debugLog(`UI strokeColor set -> ${_uiStrokeColor}`);
+      redrawLastBoxes();
+    }
+
+    // =========================
+    // Konva / State
+    // =========================
+    let _stage = null;
+    let _imageLayer = null;
+    let _boxLayer = null;
+
+    let _imageNode = null;
+    let _imageObj = null;
+    let _imageSize = { w: 0, h: 0 };
+
+    let _boxesCount = 0;
+    let _imgScale = 1.0;
+
+    // FIX: opts.displayScale が明示された場合のみリサイズ追従を止める
+    let _boxScaleOverride = null;
+
+    let _zoom = 1.0;
+    const _zoomMin = 0.10;
+    const _zoomMax = 8.00;
+
+    let _panEnabled = true;
+
+    let _lastBoxesInput = null;
+    let _lastBoxesOpts = null;
+    let _lastStrokeColor = "red";
+
+    // selection highlight
+    let _selectedRectNode = null;
+
+    // FIX: setBoxes の世代トークン。連続呼び出し時に古い chunk 描画を打ち切る
+    let _setBoxesGen = 0;
+
+    // FIX: 画像ロード前に setBoxes された場合の保留フラグ（onloadで自動適用）
+    let _boxesPendingImage = false;
+
+    function isFlipY() {
+      const cb = document.getElementById("chkFlipY");
+      return !!(cb && cb.checked);
+    }
+
+    function _setPill(id, text) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    }
+
+    function updatePills() {
+      _setPill("pillKonva", (typeof Konva !== "undefined") ? `Konva: ${Konva.version}` : "Konva: NOT LOADED");
+      _setPill("pillStage", _stage ? `Stage: OK (${Math.round(_stage.width())}x${Math.round(_stage.height())})` : "Stage: NONE");
+      _setPill("pillImage", _imageNode ? `Image: OK (${_imageSize.w}x${_imageSize.h})` : "Image: NONE");
+      _setPill("pillBoxes", `Boxes: ${_boxesCount}`);
+      _setPill("pillScale", `Scale: ${(_imgScale || 1).toFixed(3)}`);
+      _setPill("pillZoom", `Zoom: ${(_zoom || 1).toFixed(2)}x`);
+      _setPill("pillPan", `Pan: ${_panEnabled ? "ON" : "OFF"}`);
+      _setPill("pillSel", `Sel: ${_selectedBoxId ?? "-"}`);
+    }
+
+    // FIX: ボックスは画像ピクセル座標で保持し、レイヤーの scale で表示スケールを合わせる。
+    //      リサイズ時は scale を更新するだけでよく、全Rectの再生成が不要になる。
+    function _syncBoxLayerScale() {
+      if (!_boxLayer) return;
+      const s = (_boxScaleOverride != null ? _boxScaleOverride : _imgScale) || 1.0;
+      _boxLayer.scale({ x: s, y: s });
+    }
+
+    function resizeStageToContainer() {
+      if (!_stage) return;
+      const wrap = document.getElementById("container");
+      const r = wrap.getBoundingClientRect();
+      _stage.size({ width: Math.max(200, Math.floor(r.width)), height: Math.max(200, Math.floor(r.height)) });
+
+      // fit倍率を再計算
+      if (_imageObj && _imageObj.width > 0 && _imageObj.height > 0 && _imageNode) {
+        const sx = _stage.width() / _imageObj.width;
+        const sy = _stage.height() / _imageObj.height;
+        const s = Math.min(sx, sy);
+        _imgScale = s;
+        _imageNode.scale({ x: s, y: s });
+        _imageLayer.batchDraw();
+
+        // FIX: ボックスレイヤーも追従（従来はリサイズ後にBBoxがずれていた）
+        _syncBoxLayerScale();
+        if (_boxLayer) _boxLayer.batchDraw();
+      }
+
+      _stage.batchDraw();
+      updatePills();
+    }
+
+    function initKonva() {
+      debugLog("initKonva() start");
+      if (typeof Konva === "undefined") {
+        debugLog("❌ Konva is NOT loaded. Check ./konva.min.js path.");
+        updatePills();
+        return;
+      }
+
+      const wrap = document.getElementById("container");
+      const rect = wrap.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(200, Math.floor(rect.height));
+
+      _stage = new Konva.Stage({ container: "container", width: w, height: h });
+
+      _imageLayer = new Konva.Layer();
+      _boxLayer = new Konva.Layer();
+      _stage.add(_imageLayer);
+      _stage.add(_boxLayer);
+
+      applyPan();
+      installWheelZoom();
+
+      try {
+        _stage.container().style.cursor = "grab";
+        _stage.on("dragstart", () => { _stage.container().style.cursor = "grabbing"; });
+        _stage.on("dragend",   () => { _stage.container().style.cursor = "grab"; });
+      } catch (_) {}
+
+      applyUIStrokeColor();
+      debugLog(`✅ Stage created: ${w}x${h}`);
+      updatePills();
+
+      window.addEventListener("resize", () => resizeStageToContainer());
+    }
+
+    // =========================
+    // Zoom
+    // FIX: クランプを1箇所に集約
+    // =========================
+    function _clampZoom(z) { return Math.max(_zoomMin, Math.min(_zoomMax, z)); }
+
+    function applyZoom() {
+      if (!_stage) return;
+      _stage.scale({ x: _zoom, y: _zoom });
+      _stage.batchDraw();
+      updatePills();
+    }
+    function setZoom(z) {
+      const v = Number(z);
+      if (!Number.isFinite(v)) return;
+      _zoom = _clampZoom(v);
+      applyZoom();
+    }
+    // ポインタ位置を基準にズーム（wheel用）
+    function setZoomAt(z, pointer) {
+      if (!_stage) return;
+      const newScale = _clampZoom(z);
+      if (!pointer) { _zoom = newScale; applyZoom(); return; }
+
+      const oldScale = _zoom;
+      const stagePos = _stage.position();
+      const mousePointTo = {
+        x: (pointer.x - stagePos.x) / oldScale,
+        y: (pointer.y - stagePos.y) / oldScale
+      };
+
+      _zoom = newScale;
+      _stage.scale({ x: newScale, y: newScale });
+      _stage.position({
+        x: pointer.x - mousePointTo.x * newScale,
+        y: pointer.y - mousePointTo.y * newScale
+      });
+      _stage.batchDraw();
+      updatePills();
+    }
+    function zoomIn()  { setZoom(_zoom * 1.25); }
+    function zoomOut() { setZoom(_zoom / 1.25); }
+    function zoomReset(){ setZoom(1.0); resetPanPosition(); }
+    window.setZoom = setZoom;
+
+    // =========================
+    // Wheel Zoom
+    // =========================
+    function installWheelZoom() {
+      if (!_stage) return;
+      _stage.on("wheel", (e) => {
+        e.evt.preventDefault();
+        const zoomFactor = 1.08;
+        const direction = e.evt.deltaY > 0 ? -1 : 1;
+        const target = direction > 0 ? _zoom * zoomFactor : _zoom / zoomFactor;
+        setZoomAt(target, _stage.getPointerPosition());
+      });
+    }
+
+    // =========================
+    // Pan
+    // =========================
+    function applyPan() {
+      if (!_stage) return;
+      _stage.draggable(!!_panEnabled);
+      updatePills();
+    }
+    function resetPanPosition() {
+      if (!_stage) return;
+      _stage.position({ x: 0, y: 0 });
+      _stage.batchDraw();
+      updatePills();
+    }
+    window.resetPanPosition = resetPanPosition;
+
+    // =========================
+    // Debug State
+    // =========================
+    function debugKonvaState() {
+      const konvaOk = (typeof Konva !== "undefined");
+      const stageOk = !!_stage;
+      const msg =
+        `Konva: ${konvaOk ? "OK v" + Konva.version : "NG"}\n` +
+        `Stage: ${stageOk ? "OK" : "NG"}\n` +
+        `Image: ${_imageNode ? "OK" : "NG"}\n` +
+        `ImageSize: ${_imageSize.w}x${_imageSize.h}\n` +
+        `Scale: ${(_imgScale || 1).toFixed(3)}\n` +
+        `Zoom: ${(_zoom || 1).toFixed(2)}\n` +
+        `Pan: ${_panEnabled ? "ON" : "OFF"}\n` +
+        `StagePos: ${_stage ? `${_stage.x().toFixed(1)},${_stage.y().toFixed(1)}` : "n/a"}\n` +
+        `flipY: ${isFlipY()}\n` +
+        `strokeColor: ${_lastStrokeColor}\n` +
+        `Boxes: ${_boxesCount}\n` +
+        `SelectedBoxId: ${_selectedBoxId}\n` +
+        `YAdjust: enabled=${_yAdjustEnabled} offsetPx=${_yAdjustOffsetPx} drift=${_yAdjustDrift} anchor=${_yAdjustAnchor}`;
+      debugLog("debugKonvaState() -> " + msg.replaceAll("\n", " | "));
+      updatePills();
+      return msg;
+    }
+    window.debugKonvaState = debugKonvaState;
+
+    // =========================
+    // setImage
+    // =========================
+    function setImage(url) {
+      try {
+        debugLog("=== setImage called ===");
+        debugLog("URL: " + url);
+
+        if (!url) { debugLog("❌ setImage: url is empty"); return; }
+        if (!_stage) { debugLog("❌ setImage: stage not initialized"); return; }
+
+        if (_imageNode) {
+          _imageNode.destroy();
+          _imageNode = null;
+          _imageLayer.draw();
+        }
+
+        const img = new Image();
+        _imageObj = img; // 最新の読み込み対象。onload/onerror でこれと照合する
+
+        img.onload = () => {
+          // FIX: 連続で setImage された場合、古い onload が新しい状態を上書きしないようガード
+          if (_imageObj !== img) { debugLog("(stale image onload ignored)"); return; }
+
+          debugLog("✅ image onload");
+          debugLog(`image size: ${img.width}x${img.height}`);
+          _imageSize = { w: img.width, h: img.height };
+
+          _imageNode = new Konva.Image({ x: 0, y: 0, image: img });
+
+          const sx = _stage.width() / img.width;
+          const sy = _stage.height() / img.height;
+          const s = Math.min(sx, sy);
+
+          _imgScale = s;
+          _imageNode.scale({ x: s, y: s });
+
+          _imageLayer.add(_imageNode);
+          _imageLayer.draw();
+
+          // FIX: 画像スケール確定時にボックスレイヤーも同期
+          _syncBoxLayerScale();
+          if (_boxLayer) _boxLayer.batchDraw();
+
+          // FIX: 画像ロード待ちで保留されていたボックスを適用
+          if (_boxesPendingImage) {
+            _boxesPendingImage = false;
+            debugLog("(applying deferred boxes)");
+            redrawLastBoxes();
+          }
+
+          updatePills();
+        };
+
+        img.onerror = () => {
+          if (_imageObj !== img) return; // FIX: 古い読み込みのエラーは無視
+          debugLog("❌ image onerror");
+          updatePills();
+        };
+
+        img.src = url;
+      } catch (err) {
+        debugLog("❌ setImage exception: " + err.message);
+      }
+    }
+    window.setImage = setImage;
+
+    // =========================
+    // Selection highlight
+    // =========================
+    function clearSelection() {
+      _selectedBoxId = null;
+      _lastClickedBoxId = null;
+
+      if (_selectedRectNode) {
+        try {
+          _selectedRectNode.stroke(_selectedRectNode._origStroke ?? _selectedRectNode.stroke());
+          _selectedRectNode.strokeWidth(_selectedRectNode._origStrokeWidth ?? _selectedRectNode.strokeWidth());
+          _selectedRectNode.opacity(_selectedRectNode._origOpacity ?? _selectedRectNode.opacity());
+        } catch (_) {}
+        _selectedRectNode = null;
+      }
+      if (_boxLayer) _boxLayer.batchDraw();
+      updatePills();
+      debugLog("clearSelection()");
+    }
+    window.clearSelection = clearSelection;
+
+    function _applySelectionStyle(rectNode) {
+      if (!rectNode) return;
+
+      // restore previous
+      if (_selectedRectNode && _selectedRectNode !== rectNode) {
+        try {
+          _selectedRectNode.stroke(_selectedRectNode._origStroke ?? _selectedRectNode.stroke());
+          _selectedRectNode.strokeWidth(_selectedRectNode._origStrokeWidth ?? _selectedRectNode.strokeWidth());
+          _selectedRectNode.opacity(_selectedRectNode._origOpacity ?? _selectedRectNode.opacity());
+        } catch (_) {}
+      }
+
+      // store original once
+      if (rectNode._origStroke == null) rectNode._origStroke = rectNode.stroke();
+      if (rectNode._origStrokeWidth == null) rectNode._origStrokeWidth = rectNode.strokeWidth();
+      if (rectNode._origOpacity == null) rectNode._origOpacity = rectNode.opacity();
+
+      // highlight
+      rectNode.stroke("lime");
+      rectNode.strokeWidth(Math.max(3, (rectNode._origStrokeWidth || 2) * 2));
+      rectNode.opacity(1.0);
+
+      _selectedRectNode = rectNode;
+    }
+
+    // =========================
+    // setBoxes
+    // =========================
+    function _clearBoxes() {
+      if (_boxLayer) {
+        _boxLayer.destroyChildren();
+        _boxLayer.draw();
+      }
+      // FIX: 破棄済みノードへのdangling参照を残さない
+      _selectedRectNode = null;
+      _boxesCount = 0;
+      updatePills();
+    }
+
+    // 座標変換（結果は画像ピクセル座標。表示スケールはレイヤー側で適用）
+    // coordMode: "auto"（既定・従来のヒューリスティック） / "normalized" / "pixel"
+    function _toPxRect(b, imgW, imgH, coordMode) {
+      // FIX: 4D側(OCR_ExtractBBox)は {x,y,w,h} 形式なので width/height と w/h の両方を受ける
+      const x = Number(b.x), y = Number(b.y);
+      const w = Number(b.width ?? b.w), h = Number(b.height ?? b.h);
+      if (![x,y,w,h].every(Number.isFinite)) return null;
+
+      let isNorm;
+      if (coordMode === "normalized") isNorm = true;
+      else if (coordMode === "pixel") isNorm = false;
+      else isNorm = (x >= 0 && y >= 0 && w >= 0 && h >= 0 && x <= 1.5 && y <= 1.5 && w <= 1.5 && h <= 1.5);
+
+      if (isNorm) {
+        let pxY = isFlipY() ? (1 - (y + h)) * imgH : (y * imgH);
+        pxY = _applyYAdjust(pxY, imgH);
+        return { x: x * imgW, y: pxY, width: w * imgW, height: h * imgH };
+      }
+
+      // ピクセル座標パスは仕様として flipY を適用しない（Vision正規化座標のみ上下反転の対象）
+      let pxY = _applyYAdjust(y, imgH);
+      return { x, y: pxY, width: w, height: h };
+    }
+
+    function setBoxes(boxes, opts = {}) {
+      debugLog("=== setBoxes called ===");
+      const gen = ++_setBoxesGen; // FIX: この呼び出しの世代
+      try {
+        if (!_stage || !_boxLayer) { debugLog("❌ setBoxes: stage/layer not initialized"); return; }
+        if (!boxes) { debugLog("⚠ boxes is null/undefined"); return; }
+
+        if (typeof boxes === "string") boxes = JSON.parse(boxes);
+        // FIX: opts もJSON文字列で来た場合に対応（4DのEXECUTE JAVASCRIPT経由を想定）
+        if (typeof opts === "string") {
+          try { opts = JSON.parse(opts); } catch (_) { opts = {}; }
+        }
+        if (opts == null || typeof opts !== "object") opts = {};
+
+        _lastBoxesInput = boxes;
+        _lastBoxesOpts = opts;
+
+        if (!Array.isArray(boxes)) { debugLog("❌ boxes is not an array"); return; }
+
+        _boxesPendingImage = false;
+        const imgW = _toNum(opts.imageWidth, _imageSize.w);
+        const imgH = _toNum(opts.imageHeight, _imageSize.h);
+        if (!imgW || !imgH) {
+          // FIX: setImage直後（onload前）に呼ばれた場合は保留し、画像ロード完了時に自動適用
+          _boxesPendingImage = true;
+          debugLog("⏳ image size unknown -> boxes deferred until image load");
+          return;
+        }
+
+        // FIX: 数値オプションは _toNum で文字列も許容
+        const limit = _toNum(opts.limit, 0);
+        const chunkSize = Math.max(1, _toNum(opts.chunkSize, 200));
+        const strokeWidth = _toNum(opts.strokeWidth, 2);
+
+        const coordMode = String(opts.coordMode || "auto").toLowerCase();
+
+        const strokeColorRaw = (opts.strokeColor != null) ? opts.strokeColor : _uiStrokeColor;
+        const strokeColor = resolveStrokeColor(strokeColorRaw);
+        _lastStrokeColor = strokeColor;
+
+        _clearBoxes();
+
+        let pendingSelectId = _selectedBoxId;
+
+        const filtered = [];
+        for (let i = 0; i < boxes.length; i++) {
+          const raw = boxes[i];
+          if (!raw) continue;
+          const bb = raw.bbox ?? raw;
+
+          const rectPx = _toPxRect(bb, imgW, imgH, coordMode);
+          if (!rectPx) continue;
+          if (rectPx.width <= 0 || rectPx.height <= 0) continue;
+
+          const id = (raw.id != null) ? raw.id : i;
+          filtered.push({ rectPx, raw, index: i, id });
+          if (limit > 0 && filtered.length >= limit) break;
+        }
+
+        _boxesCount = filtered.length;
+        updatePills();
+
+        // FIX: 表示スケールはレイヤーのscaleで適用（座標には焼き込まない）。
+        //      displayScale 明示時はそれを固定値として使い、未指定なら _imgScale に追従。
+        const ds = _toNum(opts.displayScale, NaN);
+        _boxScaleOverride = Number.isFinite(ds) ? ds : null;
+        _syncBoxLayerScale();
+
+        let cursor = 0;
+        function drawChunk() {
+          // FIX: 描画中に新しい setBoxes が呼ばれたら、この世代の描画は中断
+          if (gen !== _setBoxesGen) return;
+
+          const end = Math.min(cursor + chunkSize, filtered.length);
+
+          for (let k = cursor; k < end; k++) {
+            const { rectPx, raw, index, id } = filtered[k];
+
+            const r = new Konva.Rect({
+              x: rectPx.x, y: rectPx.y,
+              width: rectPx.width, height: rectPx.height,
+              stroke: raw.color ? resolveStrokeColor(raw.color) : strokeColor,
+              strokeWidth,
+              strokeScaleEnabled: false, // FIX: ズーム/スケールで枠線が太らない
+              opacity: 1.0,
+              listening: true
+            });
+
+            r._boxId = id;
+
+            r.on("click", () => {
+              _lastClickedBoxId = id;
+              _selectedBoxId = id;
+
+              _applySelectionStyle(r);
+              _boxLayer.batchDraw();
+
+              // ★クリック瞬間に4Dへ通知（$4d または On URL Filtering）
+              notify4D_BoxClick(id);
+
+              const t = raw.text ?? raw.label ?? "";
+              debugLog(`[box click] id=${id} index=${index} text=${t}`);
+              updatePills();
+            });
+
+            // redraw時に選択復元
+            // FIX: 4D経由で型が揺れても一致するよう文字列比較
+            if (pendingSelectId != null && String(id) === String(pendingSelectId)) {
+              _selectedBoxId = id;
+              _applySelectionStyle(r);
+              pendingSelectId = null;
+            }
+
+            _boxLayer.add(r);
+
+            // visionOCRLib: 顔のランドマーク (raw.points = {領域名: [{x,y},...]}、正規化・左下原点)
+            if (raw.points && typeof raw.points === "object") {
+              for (const name of Object.keys(raw.points)) {
+                const pts = raw.points[name];
+                if (!Array.isArray(pts) || pts.length === 0) continue;
+                const flat = [];
+                for (const p of pts) {
+                  flat.push(Number(p.x) * imgW);
+                  flat.push(isFlipY() ? (1 - Number(p.y)) * imgH : Number(p.y) * imgH);
+                }
+                const closed = !/Line|Crest|Pupil/.test(name);
+                _boxLayer.add(new Konva.Line({
+                  points: flat, stroke: "#ffd60a", strokeWidth: 1.5,
+                  strokeScaleEnabled: false, closed: closed && pts.length > 2,
+                  listening: false
+                }));
+              }
+            }
+          }
+
+          _boxLayer.batchDraw();
+          cursor = end;
+
+          if (cursor < filtered.length) requestAnimationFrame(drawChunk);
+        }
+
+        requestAnimationFrame(drawChunk);
+
+      } catch (err) {
+        debugLog("❌ setBoxes exception: " + err.message);
+      }
+    }
+    window.setBoxes = setBoxes;
+
+    function redrawLastBoxes() {
+      if (!_lastBoxesInput) return;
+      const opts = Object.assign({}, _lastBoxesOpts || {});
+      setBoxes(_lastBoxesInput, opts);
+    }
+    window.redrawLastBoxes = redrawLastBoxes;
+
+    function selfTestBoxes() {
+      const demo = [];
+      for (let i = 0; i < 30; i++) {
+        demo.push({ id: i, bbox: { x: 0.08, y: 0.05 + i*0.02, width: 0.45, height: 0.015 }, text: "demo"+i });
+      }
+      // displayScale は指定しない（レイヤーが _imgScale に自動追従する）
+      setBoxes(demo, { chunkSize: 200, strokeWidth: 2, strokeColor: _uiStrokeColor });
+    }
+    window.selfTestBoxes = selfTestBoxes;
+
+    // =========================
+    // Status for 4D
+    // =========================
+    function getStatus() {
+      return JSON.stringify({
+        ready: true,
+        topbarVisible: !document.body.classList.contains("topbar-hidden"),
+        settingsVisible: !document.body.classList.contains("settings-hidden"),
+        debugVisible: !document.body.classList.contains("debug-hidden"),
+        selection: { selectedBoxId: _selectedBoxId, lastClickedBoxId: _lastClickedBoxId },
+        yAdjust: { enabled: _yAdjustEnabled, offsetPx: _yAdjustOffsetPx, drift: _yAdjustDrift, anchor: _yAdjustAnchor },
+        konvaLoaded: (typeof Konva !== "undefined"),
+        konvaVersion: (typeof Konva !== "undefined") ? Konva.version : null,
+        stage: !!_stage,
+        stageSize: _stage ? { w: _stage.width(), h: _stage.height() } : null,
+        stagePos: _stage ? { x: _stage.x(), y: _stage.y() } : null,
+        zoom: _zoom,
+        panEnabled: _panEnabled,
+        imageLoaded: !!_imageNode,
+        imageSize: _imageSize,
+        imgScale: _imgScale,
+        boxScaleOverride: _boxScaleOverride,
+        boxesCount: _boxesCount,
+        flipY: isFlipY(),
+        strokeColor: _lastStrokeColor
+      });
+    }
+    window.getStatus = getStatus;
+
+    // =========================
+    // visionOCRLib 追加 API
+    // =========================
+    // 4D のリストで選んだ行の枠を強調する (4Dへの通知はしない)
+    function selectBox(id) {
+      if (!_boxLayer) return;
+      let hit = null;
+      _boxLayer.find("Rect").forEach(n => { if (!hit && String(n._boxId) === String(id)) hit = n; });
+      if (!hit) { clearSelection(); return; }
+      _selectedBoxId = id;
+      _applySelectionStyle(hit);
+      _boxLayer.batchDraw();
+      updatePills();
+    }
+    window.selectBox = selectBox;
+
+    // 画像と枠をすべて消す
+    function clearAll() {
+      _lastBoxesInput = null;
+      _boxesPendingImage = false;
+      _clearBoxes();
+      if (_imageNode) { _imageNode.destroy(); _imageNode = null; }
+      _imageObj = null;
+      _imageSize = { w: 0, h: 0 };
+      if (_imageLayer) _imageLayer.draw();
+      _setEmpty(true);
+      updatePills();
+    }
+    window.clearAll = clearAll;
+
+    function _setEmpty(on) {
+      const el = document.getElementById("emptyMsg");
+      if (el) el.style.display = on ? "flex" : "none";
+    }
+    const _origSetImage = setImage;
+    window.setImage = function (url) { _setEmpty(!url); _origSetImage(url); zoomReset(); };
+    window.zoomIn = zoomIn; window.zoomOut = zoomOut; window.zoomReset = zoomReset;
+
+    // =========================
+    // Boot
+    // =========================
+    window.addEventListener("DOMContentLoaded", () => {
+      debugLog("DOMContentLoaded");
+      initKonva();
+      updatePills();
+      window.__viewerReady = true;
+
+      const input = document.getElementById("testUrl");
+      if (input) {
+        input.addEventListener("keydown", (e) => {
+          if (e.key === "Enter") setImage(input.value);
+        });
+      }
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,854 @@
+{
+	"$4d": {
+		"version": "1",
+		"kind": "form"
+	},
+	"windowTitle": "visionOCRLib",
+	"windowSizingX": "variable",
+	"windowSizingY": "variable",
+	"windowMinWidth": 1200,
+	"windowMinHeight": 720,
+	"windowMaxWidth": 32767,
+	"windowMaxHeight": 32767,
+	"rightMargin": 10,
+	"bottomMargin": 10,
+	"destination": "detailScreen",
+	"events": [
+		"onLoad",
+		"onUnload"
+	],
+	"method": "method.4dm",
+	"pages": [
+		{
+			"objects": {
+				"rectHeader": {
+					"type": "rectangle",
+					"left": 0,
+					"top": 0,
+					"width": 1440,
+					"height": 76,
+					"fill": "#1C2633",
+					"stroke": "transparent",
+					"sizingX": "grow"
+				},
+				"txtTitle": {
+					"type": "text",
+					"text": "visionOCRLib",
+					"left": 20,
+					"top": 20,
+					"width": 190,
+					"height": 40,
+					"fontSize": 30,
+					"fontWeight": "bold",
+					"stroke": "#FFFFFF"
+				},
+				"btnModeOCR": {
+					"type": "button",
+					"text": "📝 文字認識",
+					"left": 220,
+					"top": 14,
+					"width": 150,
+					"height": 44,
+					"fontSize": 17,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnModeOCR.4dm",
+					"focusable": false,
+					"style": "custom",
+					"fill": "#2B3846",
+					"stroke": "#B8C2CE",
+					"borderRadius": 8
+				},
+				"btnModeFaces": {
+					"type": "button",
+					"text": "🙂 顔検出",
+					"left": 378,
+					"top": 14,
+					"width": 130,
+					"height": 44,
+					"fontSize": 17,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnModeFaces.4dm",
+					"focusable": false,
+					"style": "custom",
+					"fill": "#2B3846",
+					"stroke": "#B8C2CE",
+					"borderRadius": 8
+				},
+				"btnModeObjects": {
+					"type": "button",
+					"text": "🏷 物体・シーン",
+					"left": 516,
+					"top": 14,
+					"width": 176,
+					"height": 44,
+					"fontSize": 17,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnModeObjects.4dm",
+					"focusable": false,
+					"style": "custom",
+					"fill": "#2B3846",
+					"stroke": "#B8C2CE",
+					"borderRadius": 8
+				},
+				"btnModeBarcode": {
+					"type": "button",
+					"text": "▦ バーコード / QR",
+					"left": 700,
+					"top": 14,
+					"width": 204,
+					"height": 44,
+					"fontSize": 17,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnModeBarcode.4dm",
+					"focusable": false,
+					"style": "custom",
+					"fill": "#2B3846",
+					"stroke": "#B8C2CE",
+					"borderRadius": 8
+				},
+				"rectModeSel": {
+					"type": "rectangle",
+					"left": 220,
+					"top": 62,
+					"width": 150,
+					"height": 4,
+					"fill": "#0A84FF",
+					"stroke": "transparent"
+				},
+				"txtStatus": {
+					"type": "input",
+					"dataSource": "Form.status",
+					"dataSourceTypeHint": "text",
+					"left": 920,
+					"top": 26,
+					"width": 312,
+					"height": 24,
+					"fontSize": 15,
+					"enterable": false,
+					"focusable": false,
+					"borderStyle": "none",
+					"fill": "transparent",
+					"stroke": "#E5E7EB",
+					"sizingX": "grow",
+					"contextMenu": "none"
+				},
+				"btnRun": {
+					"type": "button",
+					"text": "▶ 解析",
+					"left": 1240,
+					"top": 14,
+					"width": 186,
+					"height": 48,
+					"fontSize": 21,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnRun.4dm",
+					"focusable": false,
+					"fontWeight": "bold",
+					"sizingX": "move"
+				},
+				"txtLib": {
+					"type": "text",
+					"text": "ライブラリ",
+					"left": 12,
+					"top": 88,
+					"width": 150,
+					"height": 26,
+					"fontSize": 18,
+					"fontWeight": "bold"
+				},
+				"btnAdd": {
+					"type": "button",
+					"text": "＋ 画像",
+					"left": 10,
+					"top": 118,
+					"width": 84,
+					"height": 30,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnAdd.4dm",
+					"focusable": false
+				},
+				"btnFolder": {
+					"type": "button",
+					"text": "＋ フォルダ",
+					"left": 98,
+					"top": 118,
+					"width": 98,
+					"height": 30,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnFolder.4dm",
+					"focusable": false
+				},
+				"btnDel": {
+					"type": "button",
+					"text": "－ 削除",
+					"left": 200,
+					"top": 118,
+					"width": 72,
+					"height": 30,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnDel.4dm",
+					"focusable": false
+				},
+				"lbImages": {
+					"type": "listbox",
+					"listboxType": "collection",
+					"dataSource": "Form.images",
+					"currentItemSource": "Form.current",
+					"selectionMode": "single",
+					"left": 10,
+					"top": 156,
+					"width": 262,
+					"height": 702,
+					"sizingY": "grow",
+					"showHeaders": false,
+					"rowHeight": "90px",
+					"scrollbarHorizontal": "hidden",
+					"dropping": "custom",
+					"events": [
+						"onSelectionChange",
+						"onDoubleClick",
+						"onDragOver",
+						"onDrop"
+					],
+					"method": "ObjectMethods/lbImages.4dm",
+					"columns": [
+						{
+							"name": "colThumb",
+							"dataSource": "This.thumbnail",
+							"dataSourceTypeHint": "picture",
+							"width": 92,
+							"pictureFormat": "proportionalCenter",
+							"enterable": false,
+							"header": {
+								"name": "hThumb",
+								"text": ""
+							},
+							"footer": {
+								"name": "fThumb"
+							}
+						},
+						{
+							"name": "colName",
+							"dataSource": "This.fileName",
+							"width": 152,
+							"enterable": false,
+							"wordwrap": "normal",
+							"verticalAlign": "middle",
+							"fontSize": 15,
+							"header": {
+								"name": "hName",
+								"text": "ファイル"
+							},
+							"footer": {
+								"name": "fName"
+							}
+						}
+					]
+				},
+				"txtDropHint": {
+					"type": "text",
+					"text": "画像・PDF・フォルダをドロップして追加",
+					"left": 10,
+					"top": 864,
+					"width": 262,
+					"height": 22,
+					"fontSize": 13,
+					"stroke": "#8A8F98",
+					"sizingY": "move"
+				},
+				"wa": {
+					"type": "webArea",
+					"left": 282,
+					"top": 86,
+					"width": 600,
+					"height": 800,
+					"sizingX": "grow",
+					"sizingY": "grow",
+					"webEngine": "embedded",
+					"methodsAccessibility": "all",
+					"events": [
+						"onEndURLLoading"
+					],
+					"method": "ObjectMethods/wa.4dm"
+				},
+				"txtOpt": {
+					"type": "text",
+					"text": "オプション",
+					"left": 896,
+					"top": 88,
+					"width": 520,
+					"height": 26,
+					"fontSize": 18,
+					"fontWeight": "bold",
+					"sizingX": "move"
+				},
+				"rectOpt": {
+					"type": "rectangle",
+					"left": 894,
+					"top": 118,
+					"width": 536,
+					"height": 250,
+					"fill": "transparent",
+					"stroke": "#C7CCD4",
+					"borderRadius": 8,
+					"sizingX": "move"
+				},
+				"txtRes": {
+					"type": "text",
+					"text": "結果",
+					"left": 896,
+					"top": 382,
+					"width": 56,
+					"height": 26,
+					"fontSize": 18,
+					"fontWeight": "bold",
+					"sizingX": "move"
+				},
+				"lUnit": {
+					"type": "text",
+					"text": "表示単位",
+					"left": 954,
+					"top": 384,
+					"width": 76,
+					"height": 24,
+					"fontSize": 15,
+					"sizingX": "move"
+				},
+				"ddUnit": {
+					"type": "dropdown",
+					"dataSource": "Form.unit",
+					"dataSourceTypeHint": "object",
+					"left": 1030,
+					"top": 380,
+					"width": 176,
+					"height": 28,
+					"fontSize": 15,
+					"events": [
+						"onDataChange"
+					],
+					"method": "ObjectMethods/ddUnit.4dm",
+					"focusable": false,
+					"sizingX": "move"
+				},
+				"btnCopy": {
+					"type": "button",
+					"text": "コピー",
+					"left": 1210,
+					"top": 380,
+					"width": 70,
+					"height": 28,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnCopy.4dm",
+					"focusable": false,
+					"sizingX": "move"
+				},
+				"btnSave": {
+					"type": "button",
+					"text": "JSON",
+					"left": 1284,
+					"top": 380,
+					"width": 72,
+					"height": 28,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnSave.4dm",
+					"focusable": false,
+					"sizingX": "move"
+				},
+				"lbItems": {
+					"type": "listbox",
+					"listboxType": "collection",
+					"dataSource": "Form.items",
+					"currentItemSource": "Form.item",
+					"selectionMode": "single",
+					"left": 894,
+					"top": 416,
+					"width": 536,
+					"height": 268,
+					"rowHeight": "28px",
+					"fontSize": 16,
+					"headerHeight": "26px",
+					"events": [
+						"onSelectionChange"
+					],
+					"method": "ObjectMethods/lbItems.4dm",
+					"alternateFill": "#F5F7FA",
+					"columns": [
+						{
+							"name": "colId",
+							"dataSource": "This.id",
+							"dataSourceTypeHint": "number",
+							"width": 46,
+							"enterable": false,
+							"textAlign": "right",
+							"header": {
+								"name": "hId",
+								"text": "#",
+								"fontSize": 15
+							},
+							"footer": {
+								"name": "fId"
+							}
+						},
+						{
+							"name": "colText",
+							"dataSource": "This.text",
+							"width": 300,
+							"enterable": false,
+							"header": {
+								"name": "hText",
+								"text": "内容",
+								"fontSize": 15
+							},
+							"footer": {
+								"name": "fText"
+							}
+						},
+						{
+							"name": "colConf",
+							"dataSource": "This.conf",
+							"width": 76,
+							"enterable": false,
+							"textAlign": "right",
+							"header": {
+								"name": "hConf",
+								"text": "信頼度",
+								"fontSize": 15
+							},
+							"footer": {
+								"name": "fConf"
+							}
+						},
+						{
+							"name": "colNote",
+							"dataSource": "This.note",
+							"width": 112,
+							"enterable": false,
+							"header": {
+								"name": "hNote",
+								"text": "補足",
+								"fontSize": 15
+							},
+							"footer": {
+								"name": "fNote"
+							}
+						}
+					],
+					"sizingX": "move"
+				},
+				"txtSummary": {
+					"type": "input",
+					"dataSource": "Form.summary",
+					"dataSourceTypeHint": "text",
+					"left": 894,
+					"top": 692,
+					"width": 536,
+					"height": 194,
+					"fontSize": 16,
+					"multiline": "yes",
+					"scrollbarVertical": "automatic",
+					"sizingY": "grow",
+					"placeholder": "ここに認識したテキストが表示されます",
+					"sizingX": "move"
+				},
+				"btnCSV": {
+					"type": "button",
+					"text": "CSV",
+					"left": 1360,
+					"top": 380,
+					"width": 70,
+					"height": 28,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/btnCSV.4dm",
+					"focusable": false,
+					"sizingX": "move"
+				}
+			}
+		},
+		{
+			"objects": {
+				"o1_lLang": {
+					"type": "text",
+					"text": "言語",
+					"left": 906,
+					"top": 130,
+					"width": 90,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_lang": {
+					"type": "input",
+					"dataSource": "Form.ocr.lang",
+					"dataSourceTypeHint": "text",
+					"left": 1002,
+					"top": 128,
+					"width": 168,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_lEng": {
+					"type": "text",
+					"text": "エンジン",
+					"left": 1178,
+					"top": 130,
+					"width": 76,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_eng": {
+					"type": "dropdown",
+					"dataSource": "Form.ocrEngine",
+					"dataSourceTypeHint": "object",
+					"left": 1256,
+					"top": 128,
+					"width": 170,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_full": {
+					"type": "checkbox",
+					"text": "詳しく解析 (段落・項目)",
+					"dataSource": "Form.ocr.full",
+					"dataSourceTypeHint": "boolean",
+					"left": 906,
+					"top": 166,
+					"width": 266,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_form": {
+					"type": "checkbox",
+					"text": "氏名・電話などを推定",
+					"dataSource": "Form.ocr.parseForm",
+					"dataSourceTypeHint": "boolean",
+					"left": 1178,
+					"top": 166,
+					"width": 246,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_corr": {
+					"type": "checkbox",
+					"text": "言語補正",
+					"dataSource": "Form.ocr.langCorrection",
+					"dataSourceTypeHint": "boolean",
+					"left": 906,
+					"top": 200,
+					"width": 120,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_pre": {
+					"type": "checkbox",
+					"text": "画像の補正",
+					"dataSource": "Form.ocr.preprocess",
+					"dataSourceTypeHint": "boolean",
+					"left": 1032,
+					"top": 200,
+					"width": 140,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_lConf": {
+					"type": "text",
+					"text": "最小信頼度",
+					"left": 1178,
+					"top": 202,
+					"width": 100,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_conf": {
+					"type": "input",
+					"dataSource": "Form.ocr.minConfidence",
+					"dataSourceTypeHint": "number",
+					"left": 1282,
+					"top": 199,
+					"width": 70,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_lKv": {
+					"type": "text",
+					"text": "項目名",
+					"left": 906,
+					"top": 238,
+					"width": 90,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_kv": {
+					"type": "input",
+					"dataSource": "Form.ocr.kvLabels",
+					"dataSourceTypeHint": "text",
+					"left": 1002,
+					"top": 236,
+					"width": 416,
+					"height": 28,
+					"fontSize": 16,
+					"placeholder": "例: 氏名,住所,電話番号",
+					"sizingX": "move"
+				},
+				"o1_lKw": {
+					"type": "text",
+					"text": "キーワード",
+					"left": 906,
+					"top": 274,
+					"width": 90,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o1_kw": {
+					"type": "input",
+					"dataSource": "Form.ocr.keywords",
+					"dataSourceTypeHint": "text",
+					"left": 1002,
+					"top": 272,
+					"width": 416,
+					"height": 28,
+					"fontSize": 16,
+					"placeholder": "例: 合計,請求書",
+					"sizingX": "move"
+				},
+				"o1_hint": {
+					"type": "text",
+					"text": "項目名は右か下にある値を取り出します。キーワードは見つけた位置に枠を付けます。Live Text はコンパイル後に使えます。",
+					"left": 906,
+					"top": 310,
+					"width": 512,
+					"height": 50,
+					"fontSize": 13,
+					"stroke": "#8A8F98",
+					"sizingX": "move"
+				}
+			}
+		},
+		{
+			"objects": {
+				"o2_lm": {
+					"type": "checkbox",
+					"text": "目・鼻・口の位置を表示 (ランドマーク)",
+					"dataSource": "Form.faces.landmarks",
+					"dataSourceTypeHint": "boolean",
+					"left": 906,
+					"top": 130,
+					"width": 500,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o2_q": {
+					"type": "checkbox",
+					"text": "撮影品質を評価",
+					"dataSource": "Form.faces.quality",
+					"dataSourceTypeHint": "boolean",
+					"left": 906,
+					"top": 166,
+					"width": 500,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o2_crop": {
+					"type": "checkbox",
+					"text": "顔を切り出してデスクトップの visionOCRLib_faces に保存",
+					"dataSource": "Form.faces.crop",
+					"dataSourceTypeHint": "boolean",
+					"left": 906,
+					"top": 202,
+					"width": 512,
+					"height": 26,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o2_hint": {
+					"type": "text",
+					"text": "青い枠が顔、黄色の線がランドマークです。一覧の「左右」「傾き」は顔の向き (度) です。",
+					"left": 906,
+					"top": 290,
+					"width": 512,
+					"height": 50,
+					"fontSize": 13,
+					"stroke": "#8A8F98",
+					"sizingX": "move"
+				}
+			}
+		},
+		{
+			"objects": {
+				"o3_lTop": {
+					"type": "text",
+					"text": "分類の表示数",
+					"left": 906,
+					"top": 130,
+					"width": 140,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_top": {
+					"type": "input",
+					"dataSource": "Form.objects.top",
+					"dataSourceTypeHint": "number",
+					"left": 1054,
+					"top": 128,
+					"width": 70,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_lConf": {
+					"type": "text",
+					"text": "最小信頼度",
+					"left": 1178,
+					"top": 130,
+					"width": 100,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_conf": {
+					"type": "input",
+					"dataSource": "Form.objects.minConfidence",
+					"dataSourceTypeHint": "number",
+					"left": 1282,
+					"top": 128,
+					"width": 70,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_lSal": {
+					"type": "text",
+					"text": "注目領域",
+					"left": 906,
+					"top": 168,
+					"width": 140,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_sal": {
+					"type": "dropdown",
+					"dataSource": "Form.saliency",
+					"dataSourceTypeHint": "object",
+					"left": 1054,
+					"top": 166,
+					"width": 300,
+					"height": 28,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o3_hint": {
+					"type": "text",
+					"text": "分類ラベルは Apple の分類名 (英語) です。橙の枠は人の目が向きやすい所、紫の枠は物体らしい所です。",
+					"left": 906,
+					"top": 290,
+					"width": 512,
+					"height": 50,
+					"fontSize": 13,
+					"stroke": "#8A8F98",
+					"sizingX": "move"
+				}
+			}
+		},
+		{
+			"objects": {
+				"o4_lSym": {
+					"type": "text",
+					"text": "読む種類",
+					"left": 906,
+					"top": 130,
+					"width": 90,
+					"height": 24,
+					"fontSize": 16,
+					"sizingX": "move"
+				},
+				"o4_sym": {
+					"type": "input",
+					"dataSource": "Form.barcode.symbologies",
+					"dataSourceTypeHint": "text",
+					"left": 1002,
+					"top": 128,
+					"width": 416,
+					"height": 28,
+					"fontSize": 16,
+					"placeholder": "空欄ならすべて (例: qr,ean13)",
+					"sizingX": "move"
+				},
+				"o4_btnSym": {
+					"type": "button",
+					"text": "対応している種類を見る",
+					"left": 1002,
+					"top": 170,
+					"width": 250,
+					"height": 30,
+					"fontSize": 15,
+					"events": [
+						"onClick"
+					],
+					"method": "ObjectMethods/o4_btnSym.4dm",
+					"focusable": false,
+					"sizingX": "move"
+				},
+				"o4_hint": {
+					"type": "text",
+					"text": "QR コード、JAN (ean13)、Code128 など。緑の枠が見つかったコードです。",
+					"left": 906,
+					"top": 290,
+					"width": 512,
+					"height": 50,
+					"fontSize": 13,
+					"stroke": "#8A8F98",
+					"sizingX": "move"
+				}
+			}
+		}
+	],
+	"editor": {
+		"activeView": "View 1",
+		"defaultView": "View 1",
+		"views": {
+			"View 1": {}
+		}
+	}
+}
