@@ -1,0 +1,2 @@
+# visionOCR
+macOSのVISIONフレームワークを利用したOCRや物体認識を行う画像認識用実行ファイルです。4D対応
