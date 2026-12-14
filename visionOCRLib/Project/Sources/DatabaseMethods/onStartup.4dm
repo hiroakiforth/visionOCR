@@ -28,6 +28,11 @@ If (Bool(Application info.headless))
 			End if 
 		End if 
 	End if 
+	// データ付きで起動したときは、旧形式のパスを移行しておく (Media 相対・SourceImages 相対)
+	If (Data file#"")
+		cs.VOL_Library.new().normalizePaths()
+		cs.VOL_Library.new().normalizeSources()
+	End if 
 	QUIT 4D
 Else 
 	VOL_Main

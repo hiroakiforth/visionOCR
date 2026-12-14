@@ -3,14 +3,18 @@
 // 追加したファイルはデータフォルダの Media に <UUID>.<拡張子> でコピーする (元ファイルはそのまま)
 // posixPath には "Media/<UUID>.<拡張子>" (データフォルダからの相対パス) を保存するので、
 // プロジェクトを別の場所へ移しても、Media フォルダごと移せばそのまま読める
+// 元画像はプロジェクトフォルダ内の SourceImages にもコピーし、sourcePath には
+// Folder(fk database folder) からの相対パス "SourceImages/<ファイル名>" を保存する
 // 解析結果は IMAGES.results に {ocr; faces; objects; barcode} の形で保存する
 // =========================================================
 
 property media : 4D.Folder
+property sources : 4D.Folder
 property extensions : Collection
 
 Class constructor()
 	This.media:=Folder(fk data folder).folder("Media")
+	This.sources:=Folder(fk database folder).folder("SourceImages")
 	This.extensions:=New collection(".jpg"; ".jpeg"; ".png"; ".heic"; ".heif"; ".tif"; ".tiff"; ".gif"; ".bmp"; ".webp"; ".pdf")
 	
 	// 一覧用 (新しい順)。{UUID; fileName; thumbnail; addedAt} のコレクション
@@ -47,7 +51,7 @@ Function addFile($src : 4D.File) : Boolean
 	End if 
 	$e:=ds.IMAGES.new()
 	$e.fileName:=$src.fullName
-	$e.sourcePath:=Convert path system to POSIX($src.platformPath)
+	$e.sourcePath:=This._storeSource($src)
 	$e.addedAt:=Timestamp
 	$e.save()  // ここで UUID が決まる
 	$dst:=$src.copyTo(This.media; $e.UUID+Lowercase($src.extension); fk overwrite)
@@ -126,9 +130,9 @@ Function fileOf($e : cs.IMAGESEntity) : 4D.File
 			return $f
 		End if 
 	End if 
-	// 3. 追加したときの元ファイルから Media に取り直す
-	If (String($e.sourcePath)#"")
-		$src:=File($e.sourcePath)
+	// 3. 元画像 (SourceImages など) から Media に取り直す
+	$src:=This.sourceFile($e)
+	If ($src#Null)
 		If ($src.exists)
 			If (Not(This.media.exists))
 				This.media.create()
@@ -146,6 +150,77 @@ Function filePath($e : cs.IMAGESEntity) : Text
 		return ""
 	End if 
 	return Convert path system to POSIX($f.platformPath)
+	
+	// 元画像を SourceImages にコピーし、sourcePath に入れる相対パス
+	// ("SourceImages/<ファイル名>"、Folder(fk database folder) 基準) を返す。
+	// すでに SourceImages の中のファイルならコピーしない。同名の別ファイルがあれば名前に _2, _3 … を付ける
+Function _storeSource($src : 4D.File) : Text
+	var $dst : 4D.File
+	var $name : Text
+	var $n : Integer
+	If (Not(This.sources.exists))
+		This.sources.create()
+	End if 
+	If ($src.parent.platformPath=This.sources.platformPath)
+		return This._relSource($src)
+	End if 
+	$name:=$src.fullName
+	$dst:=This.sources.file($name)
+	$n:=1
+	While ($dst.exists)
+		If ($dst.size=$src.size)
+			return This._relSource($dst)  // 同じファイルを取り込み済み
+		End if 
+		$n:=$n+1
+		$name:=$src.name+"_"+String($n)+$src.extension
+		$dst:=This.sources.file($name)
+	End while 
+	$dst:=$src.copyTo(This.sources; $name)
+	return This._relSource($dst)
+	
+	// SourceImages 内のファイル → "SourceImages/<ファイル名>"
+Function _relSource($f : 4D.File) : Text
+	return This.sources.fullName+"/"+$f.fullName
+	
+	// 元画像のファイル (sourcePath から)。相対パスは Folder(fk database folder) 基準、
+	// "/" で始まるものは旧形式の絶対パス。sourcePath が空なら Null
+Function sourceFile($e : cs.IMAGESEntity) : 4D.File
+	var $p : Text
+	$p:=String($e.sourcePath)
+	Case of 
+		: ($p="")
+			return Null
+		: (Position("/"; $p)=1)
+			return File($p)
+		Else 
+			return Folder(fk database folder).file($p)
+	End case 
+	
+	// 旧形式 (絶対パス) の sourcePath を SourceImages の相対パスに移す (起動時に 1 回)
+	// 元の場所にファイルがあればそれを、なければ Media のコピーを SourceImages にコピーする
+Function normalizeSources()
+	var $e : cs.IMAGESEntity
+	var $f : 4D.File
+	For each ($e; ds.IMAGES.query("sourcePath = :1"; "/@"))
+		$f:=File($e.sourcePath)
+		If (Not($f.exists))
+			$f:=This.media.file(This._baseName(String($e.posixPath)))
+			If ($f.exists)
+				// Media のコピーは <UUID>.拡張子 なので、元のファイル名で SourceImages に置く
+				If (Not(This.sources.exists))
+					This.sources.create()
+				End if 
+				If (Not(This.sources.file($e.fileName).exists))
+					$f.copyTo(This.sources; $e.fileName)
+				End if 
+				$f:=This.sources.file($e.fileName)
+			End if 
+		End if 
+		If ($f.exists)
+			$e.sourcePath:=This._storeSource($f)
+			$e.save()
+		End if 
+	End for each 
 	
 	// 旧形式の絶対パスを "Media/<ファイル名>" に書き換える (起動時に 1 回)
 Function normalizePaths()

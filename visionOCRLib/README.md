@@ -32,5 +32,6 @@ On Startup はヘッドレス起動 (`4D --headless`) のときだけ構文チ�
 
 - `data.4DD` と `Media/` には、テスト画像を登録済みのサンプルデータが入っています。そのまま開けば一覧に画像が並びます。
 - `samples/livetext_test.png` は縦書きの Live Text テスト用の画像です (ヘッドレス起動時に `VOL_Test_LiveText` が読み、結果を `livetext_test.json` に書きます)。
-- `Plugins/` はリポジトリに含まれません。`4d-plugin` を `./build.sh` でビルドし、できた `visionOCR.bundle` を `visionOCRLib/Plugins/visionOCR.bundle` に置いてください。`Plugins` の中に別名の古いバンドルを残さないでください (同じプラグインが二重に読み込まれます)。
+- `Plugins/visionOCR.bundle` (ビルド済みのプラグイン) を同梱しています。macOS universal (arm64 / x86_64)、ad-hoc 署名です。ダウンロードしたものが Gatekeeper で止まる場合は `xattr -dr com.apple.quarantine Plugins/visionOCR.bundle` で解除してください。自分でビルドするときは `4d-plugin` を `./build.sh` でビルドし、できた `visionOCR.bundle` で置き換えます。`Plugins` の中に別名の古いバンドルを残さないでください (同じプラグインが二重に読み込まれます)。
+- `SourceImages/` には、取り込んだ元画像のコピーが元のファイル名のまま入ります。`sourcePath` は `Folder(fk database folder)` 基準の相対パス (`SourceImages/<ファイル名>`) で記録されるので、プロジェクトフォルダごと移動・コピーしてもそのまま使えます。旧形式の絶対パスは、起動時に `normalizeSources()` が元画像 (なければ `Media/` のコピー) を `SourceImages/` に置いて相対パスに書き換えます。
 - ビューア右下の「枠の表示」で、枠の太さ・色・濃さ・塗りを設定できます。設定はデータフォルダの `viewer_style.json` に保存され、次回起動時にも使われます。

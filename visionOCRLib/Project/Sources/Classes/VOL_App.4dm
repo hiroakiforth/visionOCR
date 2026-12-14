@@ -47,6 +47,7 @@ Function init()
 	Form.unit:=$d.unit
 	
 	This.library.normalizePaths()
+	This.library.normalizeSources()
 	Form.images:=This.library.list()
 	This._updateModeUI()
 	OBJECT SET ENABLED(*; "btnRun"; False)
