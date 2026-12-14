@@ -46,6 +46,7 @@ Function init()
 	Form.unitKeys:=$d.unitKeys
 	Form.unit:=$d.unit
 	
+	This.library.normalizePaths()
 	Form.images:=This.library.list()
 	This._updateModeUI()
 	OBJECT SET ENABLED(*; "btnRun"; False)
@@ -152,8 +153,19 @@ Function selectImage()
 		OBJECT SET ENABLED(*; "btnRun"; False)
 		Form.status:="左のライブラリから画像を選んでください"
 	Else 
-		OBJECT SET ENABLED(*; "btnRun"; Not(Bool(Form.busy)))
-		This.viewer.setImage(This.library.previewPath(This.library.entity(Form.current.UUID)))
+		var $e : cs.IMAGESEntity
+		var $path : Text
+		$e:=This.library.entity(Form.current.UUID)
+		$path:=This.library.previewPath($e)
+		OBJECT SET ENABLED(*; "btnRun"; Not(Bool(Form.busy)) & ($path#""))
+		This.viewer.setAdjust(This.library.adjust(Form.current.UUID))
+		If ($path="")
+			This.viewer.clear()
+			This.clearResult()
+			Form.status:="❌ 画像ファイルが見つかりません。データフォルダの Media フォルダごとコピーしてください (元の場所: "+String($e.sourcePath)+")"
+			return 
+		End if 
+		This.viewer.setImage($path)
 		This.showStored()
 	End if 
 	
@@ -162,6 +174,7 @@ Function selectImage()
 Function run()
 	var $e : cs.IMAGESEntity
 	var $job : Object
+	var $path : Text
 	If (Form.current=Null)
 		Form.status:="先にライブラリから画像を選んでください"
 		return 
@@ -170,12 +183,17 @@ Function run()
 		return 
 	End if 
 	$e:=This.library.entity(Form.current.UUID)
+	$path:=This.library.filePath($e)
+	If ($path="")
+		Form.status:="❌ 画像ファイルが見つかりません (元の場所: "+String($e.sourcePath)+")"
+		return 
+	End if 
 	Form.busy:=True
 	OBJECT SET ENABLED(*; "btnRun"; False)
 	Form.status:="⏳ "+cs.VOL_Util.me.modeLabel(Form.mode)+"を実行中…"
 	$job:=New object(\
 		"mode"; Form.mode; \
-		"path"; cs.VOL_Util.me.realPath($e.posixPath); \
+		"path"; $path; \
 		"uuid"; $e.UUID; \
 		"options"; This.opts.build(Form.mode; Form); \
 		"window"; Form.window)
@@ -246,7 +264,27 @@ Function showResult($mode : Text; $r : Object)
 		OBJECT SET TITLE(*; "hNote"; "補足")
 		OBJECT SET TITLE(*; "hText"; "内容")
 	End if 
-	This.viewer.setBoxes($out.boxes)
+	This.viewer.setBoxes($out.boxes; This._deskewInfo($mode; $r))
+	
+	// OCR で傾き補正した場合、その座標を元画像に戻すための情報 (ビューアに渡す)
+Function _deskewInfo($mode : Text; $r : Object) : Object
+	If ($mode#"ocr") | ($r.pages=Null)
+		return Null
+	End if 
+	If ($r.pages.length=0)
+		return Null
+	End if 
+	If ($r.pages[0].documentQuad=Null)
+		return Null
+	End if 
+	return New object("quad"; $r.pages[0].documentQuad; "confidence"; Num($r.pages[0].documentConfidence))
+	
+	// ビューアの「枠の調整」で変えた値を、この画像に保存 (VOL_SaveAdjust から)
+Function saveAdjust($json : Text)
+	If (Form.current#Null)
+		This.library.saveAdjust(Form.current.UUID; JSON Parse($json))
+		Form.status:="枠の位置調整をこの画像に保存しました"
+	End if 
 	
 Function clearResult()
 	Form.items:=New collection

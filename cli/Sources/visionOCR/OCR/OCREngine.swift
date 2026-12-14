@@ -540,22 +540,58 @@ func wordBoxes(for vnText: VNRecognizedText, includeChars: Bool) -> [OCRWord] {
 // セマフォでメインスレッドをブロックすると ImageAnalyzer が内部でメインスレッドに
 // ディスパッチする処理と衝突してデッドロックするため、絶対に行わないこと。
 
-// タイムアウト付き実行: Live Textが応答しない環境でもプロセスが固まらないようにする
-func withTimeout<T>(seconds: Double, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
-    try await withThrowingTaskGroup(of: T.self) { group in
-        group.addTask {
-            try await body()
+// タイムアウト付き実行: Live Textが応答しない環境でもプロセスが固まらないようにする。
+// 注意: TaskGroup を使うと、キャンセルに反応しない処理 (メインスレッド待ちの ImageAnalyzer など) の
+// 終了をグループが待ち続けてしまい、タイムアウトしても戻らない。そのため continuation で
+// 「先に終わった方」だけを採用し、取り残した処理は放置 (キャンセル要求のみ) する。
+private final class TimeoutOnce: @unchecked Sendable {
+    private let lock = NSLock()
+    private var done = false
+    func claim() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
+}
+
+func withTimeout<T: Sendable>(seconds: Double, _ body: @escaping @Sendable () async throws -> T) async throws -> T {
+    try await withCheckedThrowingContinuation { (cont: CheckedContinuation<T, Error>) in
+        let once = TimeoutOnce()
+        let work = Task.detached {
+            do {
+                let v = try await body()
+                if once.claim() { cont.resume(returning: v) }
+            } catch {
+                if once.claim() { cont.resume(throwing: error) }
+            }
         }
-        group.addTask {
-            try await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
-            throw NSError(domain: "visionOCR", code: 10,
-                          userInfo: [NSLocalizedDescriptionKey: "Live Text analysis timed out after \(Int(seconds))s"])
+        Task.detached {
+            try? await Task.sleep(nanoseconds: UInt64(seconds * 1_000_000_000))
+            if once.claim() {
+                work.cancel()
+                cont.resume(throwing: NSError(domain: "visionOCR", code: 10,
+                    userInfo: [NSLocalizedDescriptionKey: "Live Text analysis timed out after \(Int(seconds))s"]))
+            }
         }
-        // 先に完了した方 (成功 or タイムアウト例外) を採用し、残りはキャンセル
-        let result = try await group.next()!
-        group.cancelAll()
-        return result
     }
+}
+
+// メインスレッド (メインキュー) が処理を受け付けるか確かめる。
+// ImageAnalyzer は内部でメインスレッドを使うので、ここが応答しないなら Live Text は必ず固まる。
+func mainQueueResponds(within seconds: Double) async -> Bool {
+    do {
+        _ = try await withTimeout(seconds: seconds) { () async -> Bool in
+            await withCheckedContinuation { (c: CheckedContinuation<Bool, Never>) in
+                DispatchQueue.main.async { c.resume(returning: true) }
+            }
+        }
+        return true
+    } catch {
+        return false
+    }
+}
+
+// 警告の出力先。CLI は標準エラーのみ。4D プラグインは warningSink を設定して結果の warnings に入れる。
+nonisolated(unsafe) var warningSink: ((String) -> Void)? = nil
+func emitWarning(_ msg: String) {
+    fputs("warning: \(msg)\n", stderr)
+    warningSink?(msg)
 }
 
 @available(macOS 13.0, *)

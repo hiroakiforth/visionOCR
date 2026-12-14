@@ -124,7 +124,13 @@ private func runOCRForPlugin(path: String, o: Opts) throws -> Any {
     opts.outPath = tmp
 
     let runOpts = opts
+    // パイプラインの警告 (Live Text の失敗・スキップなど) を結果の warnings に入れる
+    let wlock = NSLock()
+    var pipelineWarnings: [String] = []
+    warningSink = { msg in wlock.lock(); pipelineWarnings.append(msg); wlock.unlock() }
+    defer { warningSink = nil }
     try runAsyncBlocking { try await runOCRPipeline(opts: runOpts) }
+    wlock.lock(); warnings.append(contentsOf: pipelineWarnings); wlock.unlock()
 
     let data = try Data(contentsOf: URL(fileURLWithPath: tmp))
     if opts.format == .scsv {
@@ -361,6 +367,17 @@ private func runAsyncBlocking(_ body: @escaping @Sendable () async throws -> Voi
         do { try await body() } catch { box.error = error }
         sem.signal()
     }
-    sem.wait()
+    // 待っている間も 4D に制御を返す (PA_YieldAbsolute)。
+    // 協調プロセスで呼ばれたときに 4D 全体 (メインプロセスの画面更新など) が止まらないようにする。
+    while sem.wait(timeout: .now() + .milliseconds(30)) == .timedOut {
+        hostYield?()
+    }
     if let e = box.error { throw e }
+}
+
+/// C++ 側から PA_YieldAbsolute を渡してもらう (プラグイン読み込み時に 1 回)
+nonisolated(unsafe) private var hostYield: (@convention(c) () -> Void)? = nil
+@_cdecl("vocr_set_yield")
+public func vocr_set_yield(_ f: (@convention(c) () -> Void)?) {
+    hostYield = f
 }

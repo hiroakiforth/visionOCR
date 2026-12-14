@@ -47,8 +47,11 @@ static void returnJSON(PA_PluginParameters params, uint16_t* json, bool asCollec
     }
 }
 
+static void hostYield(void);
+
 // Vision xxx(path:T; options:J):J
 static void runVisionCommand(PA_PluginParameters params, int cmd) {
+    vocr_set_yield(hostYield);
     PA_Unistring* path = PA_GetStringParameter(params, 1);
     PA_Unichar* pathChars = path ? PA_GetUnistring(path) : NULL;
     PA_long32 pathLen = path ? PA_GetUnistringLength(path) : 0;
@@ -77,9 +80,15 @@ static void visionSymbologies(PA_PluginParameters params) {
     }
 }
 
+static void hostYield(void) { PA_YieldAbsolute(); }
+
 void PluginMain(PA_long32 selector, PA_PluginParameters params) {
     try {
         switch (selector) {
+            case kInitPlugin:
+            case kServerInitPlugin:
+                vocr_set_yield(hostYield);
+                break;
             case kCmd_VisionOCR:
             case kCmd_VisionFaces:
             case kCmd_VisionObjects:

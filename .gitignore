@@ -17,3 +17,7 @@ Media/
 Plugins/
 compile_check.json
 receipt_test.json
+
+# 実行時に生成されるファイル
+visionOCRLib/livetext_test.json
+viewer_style.json

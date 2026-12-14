@@ -18,7 +18,7 @@ func runOCRPipeline(opts: CLIOptions) async throws {
             throw NSError(domain: "visionOCR", code: 10, userInfo: [NSLocalizedDescriptionKey: "No pages rendered from PDF."])
         }
     } else {
-        rawPageImages = [try readImage(path: input)]
+        rawPageImages = [try readImageUpright(path: input)]
     }
 
     var pages: [OCRPageResult] = []
@@ -104,18 +104,23 @@ func runOCRPipeline(opts: CLIOptions) async throws {
         // deskew/前処理を経ていない生画像の方がライブテキストとの相性が良いため rawImg を使う。
         if opts.engine == "livetext" || opts.engine == "both" {
             if #available(macOS 13.0, *) {
-                do {
-                    let img = rawImg
-                    let transcript = try await withTimeout(seconds: 30) {
-                        try await liveTextTranscript(cgImage: img)
+                // メインスレッドが塞がっている (4D の協調プロセスなど) と ImageAnalyzer が永久に待つため、先に確認する
+                if await mainQueueResponds(within: 3) {
+                    do {
+                        let img = rawImg
+                        let transcript = try await withTimeout(seconds: 30) {
+                            try await liveTextTranscript(cgImage: img)
+                        }
+                        let supplemental = supplementalLiveTextLines(transcript: transcript, existing: lines)
+                        lines.append(contentsOf: supplemental)
+                    } catch {
+                        emitWarning("Live Text analysis failed on page \(pageIndex + 1): \(error.localizedDescription)")
                     }
-                    let supplemental = supplementalLiveTextLines(transcript: transcript, existing: lines)
-                    lines.append(contentsOf: supplemental)
-                } catch {
-                    fputs("warning: Live Text analysis failed on page \(pageIndex + 1): \(error.localizedDescription)\n", stderr)
+                } else {
+                    emitWarning("Live Text skipped on page \(pageIndex + 1): main thread is busy (run in a preemptive worker)")
                 }
             } else {
-                fputs("warning: --engine \(opts.engine) requires macOS 13.0 or later; falling back to vision only\n", stderr)
+                emitWarning("--engine \(opts.engine) requires macOS 13.0 or later; falling back to vision only")
             }
         }
 

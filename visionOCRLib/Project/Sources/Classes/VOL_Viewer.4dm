@@ -19,6 +19,19 @@ Function open()
 	WA SET PREFERENCE(*; This.waName; WA enable contextual menu; False)
 	$html:=Convert path system to POSIX(Folder(fk resources folder).file("viewer/viewer.html").platformPath)
 	WA OPEN URL(*; This.waName; cs.VOL_Util.me.fileURL($html))
+	This.loadStyle()
+	
+	// 枠の表示スタイル (太さ・色など) の保存先
+Function styleFile() : 4D.File
+	return Folder(fk data folder).file("viewer_style.json")
+	
+	// 保存済みの枠スタイルをビューアに送る (読み込み完了後に実行される)
+Function loadStyle()
+	var $f : 4D.File
+	$f:=This.styleFile()
+	If ($f.exists)
+		This.call("setStyle"; $f.getText())
+	End if 
 	
 	// 読み込み完了 (On End URL Loading) で呼ぶ。貯めていた呼び出しを実行する
 Function markReady()
@@ -66,8 +79,21 @@ Function setImage($posix : Text)
 	This.call("setImage"; cs.VOL_Util.me.fileURL($posix))
 	
 	// 枠を表示。各要素 {id; bbox {x;y;w;h} (0〜1、左下原点); color; points}
-Function setBoxes($boxes : Collection)
-	This.call("setBoxes"; JSON Stringify($boxes); JSON Stringify(New object("coordMode"; "normalized"; "strokeWidth"; 2)))
+	// $deskew: OCR の傾き補正情報 {quad; confidence} (なければ Null)
+Function setBoxes($boxes : Collection; $deskew : Object)
+	var $opts : Object
+	$opts:=New object("coordMode"; "normalized"; "strokeWidth"; 2)
+	If ($deskew#Null)
+		$opts.deskew:=$deskew
+	End if 
+	This.call("setBoxes"; JSON Stringify($boxes); JSON Stringify($opts))
+	
+	// 枠の位置調整 {dx; dy; sx; sy} を設定 (Null なら初期値)
+Function setAdjust($adj : Object)
+	If ($adj=Null)
+		$adj:=New object("dx"; 0; "dy"; 0; "sx"; 1; "sy"; 1)
+	End if 
+	This.call("setAdjust"; JSON Stringify($adj))
 	
 Function selectBox($id : Text)
 	This.call("selectBox"; $id)
