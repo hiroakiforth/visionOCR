@@ -21,3 +21,5 @@ receipt_test.json
 # 実行時に生成されるファイル
 visionOCRLib/livetext_test.json
 viewer_style.json
+visionOCRLib/data.journal
+visionOCRLib/data.Match
